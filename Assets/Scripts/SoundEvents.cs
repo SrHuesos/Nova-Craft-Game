@@ -15,22 +15,38 @@ public class FindEvent : MonoBehaviour
     void Awake()
     {
         audioSource = GetComponent<AudioSource>();
+        if (audioSource != null)
+        {
+            audioSource.playOnAwake = false;
+        }
+        yaSono = false;
+    }
+
+    private bool IsPlayerCollider(Collider other)
+    {
+        return other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null;
     }
 
     void OnTriggerEnter(Collider other)
     {
-        if (!other.CompareTag("Player")) return;
+        if (!IsPlayerCollider(other)) return;
         if (soloUnaVez && yaSono) return;
 
-        audioSource.Play();
-        yaSono = true;
+        if (audioSource != null)
+        {
+            audioSource.Play();
+            yaSono = true;
+        }
     }
 
     void OnTriggerExit(Collider other)
     {
         if (!detenerAlSalir) return;
-        if (!other.CompareTag("Player")) return;
+        if (!IsPlayerCollider(other)) return;
 
-        audioSource.Stop();
+        if (audioSource != null)
+        {
+            audioSource.Stop();
+        }
     }
 }
