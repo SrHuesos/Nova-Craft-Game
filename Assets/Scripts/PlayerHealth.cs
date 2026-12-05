@@ -1,5 +1,6 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class PlayerHealth : MonoBehaviour
 {
@@ -8,17 +9,28 @@ public class PlayerHealth : MonoBehaviour
     public int currentHealth;
 
     [Header("Referencias de UI")]
-    public GameObject gameOverPanel; 
-    public GameObject[] heartIcons;  // [0] = izq, [1] = centro, [2] = der
+    public GameObject gameOverPanel;
+    public GameObject[] heartIcons;
 
     void Start()
     {
         currentHealth = maxHealth;
 
-        // Asegura que el panel de Game Over comience apagado al iniciar el juego
         if (gameOverPanel != null)
         {
             gameOverPanel.SetActive(false);
+
+            Button[] buttons = gameOverPanel.GetComponentsInChildren<Button>(true);
+
+            foreach (Button button in buttons)
+            {
+                if (button.gameObject.name == "BtnReiniciar" ||
+                    button.gameObject.name == "PlayAgain")
+                {
+                    button.onClick.AddListener(RestartGame);
+                    Debug.Log("Play Again conectado correctamente.", button);
+                }
+            }
         }
 
         UpdateHeartsUI();
@@ -26,7 +38,6 @@ public class PlayerHealth : MonoBehaviour
 
     void Update()
     {
-        // TECLA TEMPORAL DE PRUEBA: Presiona 'H' para recibir 1 de daño y probar los corazones
         if (Input.GetKeyDown(KeyCode.H))
         {
             TakeDamage(1);
@@ -51,28 +62,23 @@ public class PlayerHealth : MonoBehaviour
         for (int i = 0; i < heartIcons.Length; i++)
         {
             if (i < currentHealth)
-            {
                 heartIcons[i].SetActive(true);
-            }
             else
-            {
-                heartIcons[i].SetActive(false); // Apaga de derecha a izquierda
-            }
+                heartIcons[i].SetActive(false);
         }
     }
 
     void TriggerGameOver()
     {
         if (gameOverPanel != null)
-        {
             gameOverPanel.SetActive(true);
-        }
-        Time.timeScale = 0f; // Pausa el juego
+
+        Time.timeScale = 0f;
     }
 
     public void RestartGame()
     {
-        Time.timeScale = 1f; // Reanuda el tiempo antes de recargar
+        Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 }
