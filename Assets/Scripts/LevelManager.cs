@@ -24,9 +24,18 @@ public class LevelManager : MonoBehaviour
     public GameObject victoryPanel;
     public TMP_Text victorySummaryText;
 
+    [Header("Audio - Nivel completado (al cruzar la puerta)")]
+    public AudioSource audioSource;
+    public AudioClip levelCompleteClip;
+
+    [Header("Audio - Juego completado (panel de victoria)")]
+    public AudioSource gameCompleteAudioSource;
+
     private int collectedCount = 0;
     private int totalSessionCollected = 0;
     private bool levelCompleted = false;
+    private bool isTransitioning = false;
+    private bool victoryShown = false;
 
     private void Awake()
     {
@@ -50,6 +59,8 @@ public class LevelManager : MonoBehaviour
     {
         collectedCount = 0;
         levelCompleted = false;
+        isTransitioning = false;
+        victoryShown = false;
         Time.timeScale = 1f;
 
         if (titleMissionText != null)
@@ -152,6 +163,8 @@ public class LevelManager : MonoBehaviour
             return;
         }
 
+        if (isTransitioning) return;
+
         if (isFinalLevel)
         {
             ShowVictoryPanel();
@@ -160,13 +173,32 @@ public class LevelManager : MonoBehaviour
 
         if (!string.IsNullOrEmpty(nextSceneName))
         {
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(nextSceneName);
+            StartCoroutine(LoadNextSceneAfterSound());
         }
+    }
+
+    private System.Collections.IEnumerator LoadNextSceneAfterSound()
+    {
+        isTransitioning = true;
+        PlaySound(levelCompleteClip);
+
+        float wait = levelCompleteClip != null ? Mathf.Min(levelCompleteClip.length, 2f) : 0f;
+        yield return new WaitForSecondsRealtime(wait);
+
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(nextSceneName);
     }
 
     public void ShowVictoryPanel()
     {
+        if (victoryShown) return;
+        victoryShown = true;
+
+        if (gameCompleteAudioSource != null)
+        {
+            gameCompleteAudioSource.Play();
+        }
+
         if (victoryPanel != null)
         {
             victoryPanel.SetActive(true);
@@ -185,5 +217,13 @@ public class LevelManager : MonoBehaviour
         Time.timeScale = 1f;
         totalSessionCollected = 0;
         SceneManager.LoadScene(firstSceneName);
+    }
+
+    private void PlaySound(AudioClip clip)
+    {
+        if (audioSource != null && clip != null)
+        {
+            audioSource.PlayOneShot(clip);
+        }
     }
 }
