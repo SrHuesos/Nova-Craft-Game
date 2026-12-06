@@ -1,5 +1,6 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class PlayerHealth : MonoBehaviour
 {
@@ -9,13 +10,12 @@ public class PlayerHealth : MonoBehaviour
 
     [Header("Referencias de UI")]
     public GameObject gameOverPanel;
-    public GameObject[] heartIcons;  // [0] = izq, [1] = centro, [2] = der
+    public GameObject[] heartIcons;
 
     [Header("Audio")]
     public AudioSource damageSource;
     public AudioClip[] damageClips;
     [Range(0f, 1f)] public float damageVolume = 0.8f;
-
     public AudioClip gameOverClip;
     [Range(0f, 1f)] public float gameOverVolume = 1f;
 
@@ -28,6 +28,19 @@ public class PlayerHealth : MonoBehaviour
         if (gameOverPanel != null)
         {
             gameOverPanel.SetActive(false);
+
+            Button[] buttons = gameOverPanel.GetComponentsInChildren<Button>(true);
+
+            foreach (Button button in buttons)
+            {
+                if (button.gameObject.name == "BtnReiniciar" ||
+                    button.gameObject.name == "PlayAgain")
+                {
+                    button.onClick.RemoveListener(RestartGame);
+                    button.onClick.AddListener(RestartGame);
+                    Debug.Log("Play Again conectado correctamente.", button);
+                }
+            }
         }
 
         UpdateHeartsUI();
@@ -35,7 +48,7 @@ public class PlayerHealth : MonoBehaviour
 
     void Update()
     {
-        // TECLA TEMPORAL DE PRUEBA: Presiona 'H' para recibir 1 de daño
+        // TECLA TEMPORAL DE PRUEBA: presiona H para recibir daño.
         if (Input.GetKeyDown(KeyCode.H))
         {
             TakeDamage(1);
@@ -44,34 +57,31 @@ public class PlayerHealth : MonoBehaviour
 
     public void TakeDamage(int damageAmount)
     {
+        if (currentHealth <= 0 || damageAmount <= 0)
+            return;
+
         currentHealth -= damageAmount;
         currentHealth = Mathf.Clamp(currentHealth, 0, maxHealth);
 
-        // Si este golpe te mata, suena el de game over en vez del de daño
         if (currentHealth > 0)
-        {
             PlayDamageSound();
-        }
 
         UpdateHeartsUI();
 
         if (currentHealth <= 0)
-        {
             TriggerGameOver();
-        }
     }
 
     void PlayDamageSound()
     {
-        if (damageSource == null || damageClips == null || damageClips.Length == 0) return;
+        if (damageSource == null || damageClips == null || damageClips.Length == 0)
+            return;
 
         int index = Random.Range(0, damageClips.Length);
 
-        // Si hay más de un clip y salió el mismo que la vez anterior, pasa al siguiente
         if (damageClips.Length > 1 && index == lastDamageIndex)
-        {
             index = (index + 1) % damageClips.Length;
-        }
+
         lastDamageIndex = index;
 
         damageSource.pitch = Random.Range(0.95f, 1.05f);
@@ -80,18 +90,20 @@ public class PlayerHealth : MonoBehaviour
 
     void UpdateHeartsUI()
     {
+        if (heartIcons == null)
+            return;
+
         for (int i = 0; i < heartIcons.Length; i++)
         {
-            heartIcons[i].SetActive(i < currentHealth);
+            if (heartIcons[i] != null)
+                heartIcons[i].SetActive(i < currentHealth);
         }
     }
 
     void TriggerGameOver()
     {
         if (gameOverPanel != null)
-        {
             gameOverPanel.SetActive(true);
-        }
 
         if (damageSource != null && gameOverClip != null)
         {

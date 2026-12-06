@@ -25,7 +25,7 @@ public class LevelManager : MonoBehaviour
     public TMP_Text victorySummaryText;
 
     private int collectedCount = 0;
-    private int totalSessionCollected = 0;
+    private static int totalSessionCollected = 0;
     private bool levelCompleted = false;
 
     private void Awake()
@@ -180,7 +180,7 @@ public class LevelManager : MonoBehaviour
         Time.timeScale = 0f;
     }
 
-    public void RestartFromFirstScene(string firstSceneName = "JardinOrquideas")
+    public void RestartFromFirstScene(string firstSceneName = "JardínOrquideas")
     {
         Time.timeScale = 1f;
         totalSessionCollected = 0;
