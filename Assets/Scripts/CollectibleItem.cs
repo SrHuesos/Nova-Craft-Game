@@ -1,9 +1,8 @@
 using UnityEngine;
-using TMPro;
 
 /// <summary>
-/// Handles reliable item collection with the F key, manages the pickup prompt UI,
-/// and notifies HUD, Level, and FieldDiscovery systems.
+/// Handles proximity collection with 'F' key, triggers pick-up animation, 
+/// notifies UI and Level managers, and registers the discovery in the Field Notebook.
 /// </summary>
 public class CollectibleItem : MonoBehaviour
 {
@@ -11,35 +10,30 @@ public class CollectibleItem : MonoBehaviour
     public string itemIdPrefix = "especie";
     public string itemName = "Endemic Plant";
     public string discoveryDescription = "Especie vegetal registrada durante la exploración en el ecosistema.";
-    public float interactionDistance = 5.0f;
+    public float interactionDistance = 4.5f;
     public float destroyDelay = 1.0f;
 
     [Header("UI Prompt")]
     public GameObject interactionPromptUI;
-    public TMP_Text promptLabelText;
-    public string promptMessage = "Oprima F para recoger";
 
-    [Header("Audio Settings")]
-    public AudioSource audioSource;
-    public AudioClip collectSound;
+    [Header("Audio Settings")]                  // SONIDO
+    public AudioSource audioSource;             // SONIDO
+    public AudioClip collectSound;              // SONIDO
 
     private Transform playerTransform;
     private Animator playerAnimator;
-    private bool isPlayerInRange = false;
-    private bool isTriggerTouchingPlayer = false;
+    private bool isPlayerNearby = false;
     private bool isCollected = false;
+    private bool loggedMissingPlayer = false;
 
     void Start()
     {
-        RefreshPlayerReference();
-        SetPromptVisible(false);
+        TryFindPlayer();
+        if (interactionPromptUI != null) interactionPromptUI.SetActive(false);
     }
 
-    private void RefreshPlayerReference()
+    private void TryFindPlayer()
     {
-        if (playerTransform != null && playerTransform.gameObject.activeInHierarchy)
-            return;
-
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         if (player != null)
         {
@@ -49,6 +43,12 @@ public class CollectibleItem : MonoBehaviour
             {
                 playerAnimator = player.GetComponent<Animator>();
             }
+            loggedMissingPlayer = false;
+        }
+        else if (!loggedMissingPlayer)
+        {
+            loggedMissingPlayer = true;
+            Debug.LogWarning("[CollectibleItem] No se encontró ningún objeto con Tag 'Player' en la escena.");
         }
     }
 
@@ -56,108 +56,54 @@ public class CollectibleItem : MonoBehaviour
     {
         if (isCollected) return;
 
-        RefreshPlayerReference();
-
-        bool withinDistance = false;
-        if (playerTransform != null)
+        if (playerTransform == null)
         {
-            Vector3 itemFlat = new Vector3(transform.position.x, 0f, transform.position.z);
-            Vector3 playerFlat = new Vector3(playerTransform.position.x, 0f, playerTransform.position.z);
-            withinDistance = Vector3.Distance(itemFlat, playerFlat) <= interactionDistance;
+            TryFindPlayer();
+            if (playerTransform == null) return;
         }
 
-        bool shouldShowPrompt = withinDistance || isTriggerTouchingPlayer;
+        float distance = Vector3.Distance(transform.position, playerTransform.position);
 
-        if (shouldShowPrompt != isPlayerInRange)
+        if (distance <= interactionDistance)
         {
-            isPlayerInRange = shouldShowPrompt;
-            SetPromptVisible(isPlayerInRange);
-        }
-
-        if (isPlayerInRange && Input.GetKeyDown(KeyCode.F))
-        {
-            CollectItem();
-        }
-    }
-
-    private void OnTriggerEnter(Collider other)
-    {
-        if (isCollected) return;
-        if (other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null)
-        {
-            isTriggerTouchingPlayer = true;
-            SetPromptVisible(true);
-        }
-    }
-
-    private void OnTriggerStay(Collider other)
-    {
-        if (isCollected) return;
-        if (other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null)
-        {
-            isTriggerTouchingPlayer = true;
-            if (!isPlayerInRange)
+            isPlayerNearby = true;
+            if (interactionPromptUI != null && !interactionPromptUI.activeSelf)
             {
-                isPlayerInRange = true;
-                SetPromptVisible(true);
+                interactionPromptUI.SetActive(true);
+            }
+
+            if (Input.GetKeyDown(KeyCode.F))
+            {
+                Debug.Log("[CollectibleItem] Tecla F detectada en " + itemName + " (distancia: " + distance.ToString("F2") + ")");
+                CollectItem();
             }
         }
-    }
-
-    private void OnTriggerExit(Collider other)
-    {
-        if (other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null)
+        else
         {
-            isTriggerTouchingPlayer = false;
-        }
-    }
-
-    private void SetPromptVisible(bool visible)
-    {
-        if (promptLabelText != null)
-        {
-            if (visible)
+            if (isPlayerNearby)
             {
-                promptLabelText.text = promptMessage;
+                isPlayerNearby = false;
+                if (interactionPromptUI != null) interactionPromptUI.SetActive(false);
             }
-            promptLabelText.gameObject.SetActive(visible);
-        }
-
-        if (interactionPromptUI != null)
-        {
-            interactionPromptUI.SetActive(visible);
-        }
-    }
-
-    /// <summary>
-    /// Forces collection of this item cleanly when needed.
-    /// </summary>
-    public void ForceCollect()
-    {
-        if (!isCollected)
-        {
-            CollectItem();
         }
     }
 
     private void CollectItem()
     {
-        if (isCollected) return;
-
         isCollected = true;
-        isPlayerInRange = false;
-        isTriggerTouchingPlayer = false;
-        SetPromptVisible(false);
+        Debug.Log("[CollectibleItem] Recolectado: " + itemName);
 
-        if (audioSource != null && collectSound != null)
-        {
-            audioSource.PlayOneShot(collectSound);
-        }
+        if (audioSource != null && collectSound != null)    // SONIDO
+        {                                                   // SONIDO
+            audioSource.PlayOneShot(collectSound);          // SONIDO
+        }                                                   // SONIDO
 
         if (playerAnimator != null)
         {
             playerAnimator.SetTrigger("PickUp");
         }
+
+        if (interactionPromptUI != null) interactionPromptUI.SetActive(false);
 
         if (FieldDiscovery.Instance != null)
         {
@@ -177,7 +123,7 @@ public class CollectibleItem : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("[CollectibleItem] UIManager.Instance is null in this scene.");
+            Debug.LogWarning("[CollectibleItem] UIManager.Instance es null en esta escena.");
         }
 
         if (LevelManager.Instance != null)
@@ -186,25 +132,21 @@ public class CollectibleItem : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("[CollectibleItem] LevelManager.Instance is null in this scene.");
+            Debug.LogWarning("[CollectibleItem] LevelManager.Instance es null en esta escena.");
         }
 
-        foreach (MeshRenderer m in GetComponentsInChildren<MeshRenderer>())
+        MeshRenderer[] meshes = GetComponentsInChildren<MeshRenderer>();
+        foreach (MeshRenderer m in meshes)
         {
             m.enabled = false;
         }
 
-        foreach (Collider c in GetComponentsInChildren<Collider>())
+        Collider[] cols = GetComponentsInChildren<Collider>();
+        foreach (Collider c in cols)
         {
             c.enabled = false;
         }
 
         Destroy(gameObject, destroyDelay);
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, interactionDistance);
     }
 }
